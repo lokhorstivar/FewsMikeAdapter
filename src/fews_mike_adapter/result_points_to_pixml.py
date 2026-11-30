@@ -67,8 +67,13 @@ def _valid_points(res, points: pd.DataFrame) -> pd.DataFrame:
     return points.loc[keep]
 
 
-def result_points_to_pixml(res1d_file: str, points_file: str, output_xml: str, quantities=None) -> None:
-    """Interpolate the reach results at each result point and write them to PI-XML."""
+def result_points_to_pixml(
+    res1d_file: str, points_file: str, output_xml: str, quantities=None, forecast_time=None
+) -> None:
+    """Interpolate the reach results at each result point and write them to PI-XML.
+
+    ``forecast_time``: FEWS T0, written as the forecastDate (default: first time step).
+    """
     quantities = quantities or dict(DEFAULT_QUANTITIES)
     points = read_points_file(points_file)
     logger.info(f"Opening {res1d_file}")
@@ -85,7 +90,7 @@ def result_points_to_pixml(res1d_file: str, points_file: str, output_xml: str, q
         if df.shape[1] != len(queries):
             raise RuntimeError(f"{quantity}: expected {len(queries)} columns, got {df.shape[1]}")
         table = pd.DataFrame(df.values, index=df.index, columns=list(points["location_id"]))
-        add_xml_series(root, table, parameter_id=parameter_id, units=units)
+        add_xml_series(root, table, parameter_id=parameter_id, units=units, forecast_time=forecast_time)
         logger.info(f"{quantity} -> {parameter_id} at {len(queries)} point(s)")
     write_pi_xml(root, output_xml)
     logger.info(f"Written: {output_xml}")

@@ -33,8 +33,12 @@ def write_pi_xml(root: ET.Element, output_xml: str) -> None:
     ET.ElementTree(root).write(output_xml, encoding="UTF-8", xml_declaration=True)
 
 
-def add_xml_series(root, df, parameter_id, units, series_type="instantaneous"):
-    """Add one PI <series> per column of ``df`` (time index) to ``root``."""
+def add_xml_series(root, df, parameter_id, units, series_type="instantaneous", forecast_time=None):
+    """Add one PI <series> per column of ``df`` (time index) to ``root``.
+
+    ``forecast_time`` is written as the forecastDate (the FEWS forecast time T0 of the series).
+    Default: the first time step, which for a run with a hindcast lies before T0.
+    """
     if len(df.index) < 2:
         timestep_seconds = 3600
     else:
@@ -42,6 +46,7 @@ def add_xml_series(root, df, parameter_id, units, series_type="instantaneous"):
 
     start_time = df.index.min()
     end_time = df.index.max()
+    forecast_time = start_time if forecast_time is None else pd.Timestamp(forecast_time)
 
     for col in df.columns:
         location_id = str(col)
@@ -75,8 +80,8 @@ def add_xml_series(root, df, parameter_id, units, series_type="instantaneous"):
         ET.SubElement(
             header,
             f"{{{PI}}}forecastDate",
-            date=start_time.strftime("%Y-%m-%d"),
-            time=start_time.strftime("%H:%M:%S"),
+            date=forecast_time.strftime("%Y-%m-%d"),
+            time=forecast_time.strftime("%H:%M:%S"),
         )
         ET.SubElement(header, f"{{{PI}}}missVal").text = str(MISSVAL)
         ET.SubElement(header, f"{{{PI}}}stationName").text = location_id

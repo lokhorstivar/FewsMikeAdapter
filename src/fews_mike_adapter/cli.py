@@ -22,6 +22,7 @@ from .config import read_settings, resolve_executable, resolve_path
 from .result_points_to_pixml import parse_quantities, result_points_to_pixml
 from .mikenam_to_pixml import mikenam_to_pixml
 from .pixml_to_dfs0 import pixml_to_dfs0
+from .run_info import read_time0
 from .run_mike import run_mike_project
 
 logger = logging.getLogger("fews_mike_adapter")
@@ -74,6 +75,22 @@ SECTIONS = {
     "mikenam_to_pixml": "mikenam_to_pixml",
     "result_points_to_pixml": "result_points_to_pixml",
 }
+
+
+def _forecast_time(config, sec, p):
+    """T0 for the forecastDate of the output PI-XML: ``run_info_file`` of the section, else of [run_mike].
+
+    Returns None (forecastDate = first time step) when no run file is configured or found.
+    """
+    for s in (sec, config["run_mike"] if "run_mike" in config else {}):
+        path = p(s, "run_info_file") if s.get("run_info_file") else None
+        if path:
+            try:
+                return read_time0(path)
+            except (OSError, ValueError) as e:
+                logger.warning(f"No forecast time from {path} ({e}); forecastDate = first time step")
+                return None
+    return None
 
 
 def run(args):
@@ -132,7 +149,11 @@ def run(args):
 
     if args.mikenam_to_pixml:
         sec = _section(config, "mikenam_to_pixml")
-        mikenam_to_pixml(res1d_file=p(sec, "res1d_file"), output_xml=p(sec, "output_xml"))
+        mikenam_to_pixml(
+            res1d_file=p(sec, "res1d_file"),
+            output_xml=p(sec, "output_xml"),
+            forecast_time=_forecast_time(config, sec, p),
+        )
 
     if args.result_points_to_pixml:
         sec = _section(config, "result_points_to_pixml")
@@ -141,6 +162,7 @@ def run(args):
             points_file=p(sec, "points_file"),
             output_xml=p(sec, "output_xml"),
             quantities=parse_quantities(sec.get("quantities")),
+            forecast_time=_forecast_time(config, sec, p),
         )
 
 

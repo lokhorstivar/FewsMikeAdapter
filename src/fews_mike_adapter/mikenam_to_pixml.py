@@ -15,8 +15,12 @@ def mikenam_to_pixml(
     parameter_id: str = "Q.sim",
     units: str = "m3/s",
     dva_type: str = "instantaneous",
+    forecast_time=None,
 ) -> None:
-    """Write the catchment TotalRunOff of a NAM res1d file to PI-XML."""
+    """Write the catchment TotalRunOff of a NAM res1d file to PI-XML.
+
+    ``forecast_time``: FEWS T0, written as the forecastDate (default: first time step).
+    """
     logger.info(f"Opening {res1d_file}")
     res = Res1D(res1d_file)
     logger.info("Reading catchment runoff...")
@@ -24,6 +28,6 @@ def mikenam_to_pixml(
     logger.debug("Runoff table:\n%s", df)
 
     root = new_pi_timeseries_root()
-    add_xml_series(root, df, parameter_id=parameter_id, units=units, series_type=dva_type)
+    add_xml_series(root, df, parameter_id=parameter_id, units=units, series_type=dva_type, forecast_time=forecast_time)
     write_pi_xml(root, output_xml)
     logger.info(f"Written: {output_xml}")

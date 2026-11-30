@@ -46,3 +46,20 @@ def test_fill_gaps():
     assert filled["A"].tolist() == [10.0, 10.0, 15.0, 20.0]   # nearest at start, interpolated inside
     assert filled["B"].tolist() == filled["A"].tolist()        # empty location -> mean of others
     assert not filled.isna().any().any()
+
+
+def test_forecast_date_is_time0(tmp_path):
+    """forecastDate is T0 when given, else the first time step (hindcast start)."""
+    import xml.etree.ElementTree as ET
+
+    idx = pd.date_range("2026-11-20 09:00", periods=4, freq="1D")
+    df = pd.DataFrame({"P1": [1.0, 2.0, 3.0, 4.0]}, index=idx)
+    ns = {"pi": "http://www.wldelft.nl/fews/PI"}
+    for t0, expected in ((pd.Timestamp("2026-11-22 09:00"), "2026-11-22"), (None, "2026-11-20")):
+        root = new_pi_timeseries_root()
+        add_xml_series(root, df, parameter_id="H.sim", units="m", forecast_time=t0)
+        out = tmp_path / "out.xml"
+        write_pi_xml(root, str(out))
+        fd = ET.parse(out).getroot().find(".//pi:forecastDate", ns)
+        assert fd.attrib["date"] == expected
+        assert fd.attrib["time"] == "09:00:00"

@@ -93,6 +93,10 @@ Add a `[da_observations]` section and `run_info_file` in `[run_mike]`:
 - Point each DA station in the MIKE+ project (`mrm_DAUpdatePara.filename`) to that file.
 - FEWS exports a PI run file (`exportRunFileActivity`); its `time0` is written to
   `mrm_DAGeneralPara.tof` (time of forecast) before every run.
+- The same `time0` is written as the `forecastDate` of the output PI-XML (`mikenam_to_pixml`,
+  `result_points_to_pixml`), so FEWS stores the results with forecast time T0 and not the start
+  of the hindcast. A step uses its own `run_info_file` if set, else the one in `[run_mike]`;
+  without a run file the forecastDate is the first time step.
 - A DA station whose observation file has no values, or whose file in `output_folder` was not
   written at all, is switched off for that run (MIKE+ stops otherwise); data assimilation as a whole is switched off when no station has data.
 - `data_assimilation = true/false` in `[run_mike]` switches data assimilation on or off
