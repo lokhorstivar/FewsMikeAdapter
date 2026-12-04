@@ -15,6 +15,7 @@ Relative paths in settings.ini are resolved against the folder of settings.ini.
 
 import argparse
 import logging
+from pathlib import Path
 import sys
 
 from . import __version__
@@ -28,12 +29,32 @@ from .run_mike import run_mike_project
 logger = logging.getLogger("fews_mike_adapter")
 
 
+LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+
+
 def setup_logging(level=logging.INFO):
     logging.basicConfig(
         level=level,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        format=LOG_FORMAT,
         handlers=[logging.StreamHandler(sys.stdout)],
     )
+
+
+def add_file_logging(settings, log_file=None, level=logging.INFO):
+    """Also log to a file (Delft-FEWS does not keep the stdout of a General Adapter run).
+
+    Default: fews_mike_adapter.log next to settings.ini, overwritten every run.
+    """
+    path = Path(log_file) if log_file else Path(settings).resolve().parent / "fews_mike_adapter.log"
+    try:
+        handler = logging.FileHandler(path, mode="w", encoding="utf-8")
+    except OSError as e:
+        logger.warning(f"Cannot write log file {path}: {e}")
+        return None
+    handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    handler.setLevel(level)
+    logging.getLogger().addHandler(handler)
+    return path
 
 
 def build_parser():
@@ -52,6 +73,11 @@ def build_parser():
         "--forecast", action="store_true", help="all steps configured in settings.ini"
     )
     parser.add_argument("--debug", action="store_true", help="verbose logging")
+    parser.add_argument(
+        "--log_file",
+        default=None,
+        help="log file (default: fews_mike_adapter.log next to settings.ini)",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "settings",
@@ -168,7 +194,10 @@ def run(args):
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    setup_logging(logging.DEBUG if args.debug else logging.INFO)
+    level = logging.DEBUG if args.debug else logging.INFO
+    setup_logging(level)
+    log_path = add_file_logging(args.settings, args.log_file, level)
+    logger.info(f"fews_mike_adapter {__version__}; log file: {log_path}")
     try:
         run(args)
     except Exception:

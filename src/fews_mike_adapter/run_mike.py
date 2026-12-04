@@ -4,6 +4,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import getpass
 import subprocess
 import time
 from pathlib import Path
@@ -252,11 +253,35 @@ def run_engine(mikeplus_exe, sqlite_file):
     logger.info(f"Executable: {mikeplus_exe}")
     logger.info(f"Project: {sqlite_file}")
 
+    if not Path(str(mikeplus_exe)).is_file() and shutil.which(str(mikeplus_exe)) is None:
+        raise FileNotFoundError(f"MIKE+ executable not found: {mikeplus_exe}")
+    logger.info(f"Run as user: {getpass.getuser()}; working folder: {os.getcwd()}")
+
     started = time.time() - 1
-    result = subprocess.run([str(mikeplus_exe), "-r", str(sqlite_file)])
-    logger.info(f"MIKE+ finished with exit code {result.returncode}")
+    t0 = time.time()
+    # capture the engine output: under Delft-FEWS stdout is lost, so it goes into the adapter log
+    result = subprocess.run(
+        [str(mikeplus_exe), "-r", str(sqlite_file)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        text=True,
+        errors="replace",
+    )
+    output = (result.stdout or "").strip()
+    if output:
+        for line in output.splitlines():
+            logger.info(f"[engine] {line}")
+    else:
+        logger.info("[engine] (no output)")
+    logger.info(f"MIKE+ finished with exit code {result.returncode} after {time.time() - t0:.0f} s")
     if result.returncode != 0:
         logger.error("MIKE+ simulation failed.")
+        if time.time() - t0 < 30:
+            logger.error(
+                "The engine stopped almost immediately: often no MIKE licence for this Windows user "
+                "(e.g. the FEWS service runs as LocalSystem) or a missing/blocked executable."
+            )
         raise RuntimeError(f"MIKE+ run failed (exit code {result.returncode})")
     check_engine_logs(sqlite_file, started)
 
